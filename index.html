@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>2026 Year Review: Data Entry</title>
+<meta name="claude:search" content="A private single-user year-review tool for entering 2026 data across Office, Home, Finance and Misc workspaces. Import CSV or Excel files with column mapping, add entries by hand, import calendar .ics files, and attach receipt screenshots as evidence. Shows ideal plan versus actual gaps.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#eef1f0;--surf:#fff;--ink:#14211f;--mut:#5d6b68;--line:#d3dbd9;--acc:#0f6b63;--acc-ink:#fff;--gap:#b9770e;--ok:#2f7d4f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1514;--surf:#18211f;--ink:#e6eeec;--mut:#9aaaa6;--line:#2b3835;--acc:#46b5a9;--acc-ink:#0b1412;--gap:#e0a040;--ok:#6cc58f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1514;--surf:#18211f;--ink:#e6eeec;--mut:#9aaaa6;--line:#2b3835;--acc:#46b5a9;--acc-ink:#0b1412;--gap:#e0a040;--ok:#6cc58f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:20px 16px 60px}
+h1,h2{font-family:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;margin:0}
+h1{font-size:28px;letter-spacing:-.02em}
+h2{font-size:18px;margin-bottom:10px}
+p.sub{color:var(--mut);margin:4px 0 16px}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font:inherit;font-weight:500;color:var(--mut);cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:500}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+.btn{font:inherit;font-weight:600;background:var(--acc);color:var(--acc-ink);border:0;border-radius:6px;padding:9px 16px;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:22px;text-align:center;color:var(--mut);cursor:pointer}
+.drop.on{border-color:var(--acc);color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.msg{margin-top:10px;font-size:14px}
+.msg.err{color:var(--gap)}.msg.ok{color:var(--ok)}
+.bar{position:relative;height:14px;background:var(--line);border-radius:7px;margin:6px 0 4px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--acc)}
+.bar.over i{background:var(--ok)}
+.met{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.met b{font-variant-numeric:tabular-nums}
+.gaptxt{font-size:13px;color:var(--gap);font-weight:600}
+img.th{height:30px;border-radius:4px;vertical-align:middle;cursor:pointer}
+.empty{color:var(--mut);padding:18px 0;text-align:center}
+[hidden]{display:none!important}
+#lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));overflow:auto}
+#lock .card{width:100%;max-width:380px;margin:0}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tl{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:0 0 14px 8px}
+.tl li::before{content:"";position:absolute;left:-25px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+details{border-top:1px solid var(--line);padding:8px 0;margin-top:6px}
+summary{cursor:pointer;font-weight:500}
+.gp{margin-bottom:16px}
+@media print{nav,.noprint,#lockbtn,.drop,#lock{display:none!important}body{background:#fff;color:#000}.card{break-inside:avoid;border-color:#bbb}}
+</style></head>
+<body>
+<div id="lock"><div class="card"><h2 id="l-title">Sign in</h2><p class="sub" id="l-sub"></p>
+<div class="grid" style="grid-template-columns:1fr">
+<label id="l-nl">Your name<input id="l-name" autocomplete="username"></label>
+<label>Passcode<input type="password" id="l-pass" autocomplete="current-password"></label>
+<label id="l-cl">Confirm passcode<input type="password" id="l-pass2" autocomplete="new-password"></label></div>
+<div class="row"><button class="btn" id="l-go">Continue</button><button class="btn ghost" id="l-reset" hidden>Forgot passcode</button></div>
+<div class="msg" id="l-msg"></div>
+<p class="sub" style="font-size:13px;margin:12px 0 0">This is a passcode lock for this browser. It keeps casual viewers out but does not encrypt your data.</p></div></div>
+<main id="app" hidden>
+<div class="hd"><h1>2026 year review: data entry</h1><button class="btn ghost" id="lockbtn" hidden>Lock</button></div>
+<p class="sub">Add real 2026 data here. The Summary tab compares it with your ideal plan. Everything stays in this browser.</p>
+<nav role="tablist" id="nav">
+<button role="tab" data-v="sum" aria-selected="true">Summary</button>
+<button role="tab" data-v="ana" aria-selected="false">Analysis</button>
+<button role="tab" data-v="add" aria-selected="false">Add entry</button>
+<button role="tab" data-v="imp" aria-selected="false">Import files</button>
+<button role="tab" data-v="ent" aria-selected="false">Entries</button>
+</nav>
+
+<section id="v-sum">
+<div class="card"><h2>Ideal plan</h2>
+<div class="grid">
+<label>Projects<input type="number" id="i-proj" value="5" min="0"></label>
+<label>Client calls per project<input type="number" id="i-calls" value="20" min="0"></label>
+<label>Visits per project<input type="number" id="i-vis" value="15" min="0"></label>
+<label>Leave days<input type="number" id="i-leave" value="20" min="0"></label>
+<label>Finance budget (INR)<input type="number" id="i-bud" value="0" min="0"></label>
+<label>Home budget (INR)<input type="number" id="i-home" value="0" min="0"></label>
+<label>Misc budget (INR)<input type="number" id="i-misc" value="0" min="0"></label>
+</div>
+<div class="row"><button class="btn ghost" id="demo">Load demo data</button><button class="btn ghost" id="clear">Clear all entries</button></div>
+<div class="msg" id="sum-msg"></div></div>
+<div class="card" id="metrics"></div>
+</section>
+
+<section id="v-ana" hidden>
+<div class="card"><h2>Year-end report: 2026</h2><p class="sub" id="a-meta"></p><p class="sub noprint">To save this report as a PDF, use this artifact's Export menu and choose PDF.</p></div>
+<div class="card"><h2>Gaps and evidence</h2><div id="a-gap"></div></div>
+<div class="card"><h2>Month by month</h2><p class="sub">Calls, visits and leave days logged. The dashed line is your plan spread evenly over 12 months.</p><div id="a-c1"></div><p class="sub" style="margin-top:16px">Spending in INR, income left out. The dashed line is the combined Finance, Home and Misc budget spread evenly.</p><div id="a-c2"></div></div>
+<div class="card"><h2>Spending by workspace</h2><div class="scroll"><table id="a-ws"></table></div><h2 style="margin-top:18px">Finance by category</h2><div class="scroll"><table id="a-cat"></table></div></div>
+<div class="card"><h2>Milestones</h2><ul class="tl" id="a-tl"></ul></div>
+</section>
+
+<section id="v-add" hidden>
+<div class="card"><h2>Manual entry</h2>
+<form id="f-man" onsubmit="return false">
+<div class="grid">
+<label>Date<input type="date" id="m-date" required></label>
+<label>Workspace<select id="m-ws"></select></label>
+<label>Category<input id="m-cat" list="cats" placeholder="call, visit, leave, expense"></label>
+<label>Amount (INR)<input type="number" id="m-amt" step="0.01" placeholder="optional"></label>
+<label>Note<input id="m-note" placeholder="What happened"></label>
+</div>
+<datalist id="cats"><option>call</option><option>visit</option><option>leave</option><option>expense</option><option>income</option><option>milestone</option><option>other</option></datalist>
+<div class="row"><button class="btn" id="m-save" type="button">Save entry</button></div>
+<div class="msg" id="m-msg"></div></form></div>
+
+<div class="card"><h2>Receipt or screenshot as evidence</h2>
+<label class="drop" id="r-drop" for="r-file">Choose or drop an image (receipt, bill, chat screenshot)</label>
+<input type="file" id="r-file" accept="image/*" hidden>
+<div id="r-form" hidden>
+<img id="r-prev" alt="Selected evidence preview" style="max-height:160px;border-radius:6px;margin:12px 0">
+<div class="grid">
+<label>Date<input type="date" id="r-date"></label>
+<label>Workspace<select id="r-ws"></select></label>
+<label>Category<input id="r-cat" value="expense"></label>
+<label>Amount (INR)<input type="number" id="r-amt" step="0.01"></label>
+<label>Note<input id="r-note"></label>
+</div>
+<div class="row"><button class="btn" id="r-save">Save with evidence</button></div></div>
+<div class="msg" id="r-msg"></div></div>
+</section>
+
+<section id="v-imp" hidden>
+<div class="card"><h2>CSV or Excel file</h2>
+<label class="drop" id="c-drop" for="c-file">Choose or drop a .csv, .xlsx or .xls file</label>
+<input type="file" id="c-file" accept=".csv,.xlsx,.xls" hidden>
+<div id="c-map" hidden>
+<p class="sub" id="c-info"></p>
+<div class="grid" id="c-sel"></div>
+<div class="scroll" style="margin-top:12px"><table id="c-prev"></table></div>
+<div class="row"><button class="btn" id="c-go">Import rows</button></div></div>
+<div class="msg" id="c-msg"></div></div>
+
+<div class="card"><h2>Calendar file (.ics)</h2>
+<p class="sub">Export from Google Calendar or Outlook. Events with "leave", "visit" or "call" in the title are sorted automatically.</p>
+<label class="drop" id="k-drop" for="k-file">Choose or drop a .ics file</label>
+<input type="file" id="k-file" accept=".ics,text/calendar" hidden>
+<div id="k-box" hidden><p id="k-info" class="sub"></p><div class="row"><button class="btn" id="k-go">Import events</button></div></div>
+<div class="msg" id="k-msg"></div></div>
+
+<div class="card"><h2>Sample files</h2>
+<p class="sub">Download an example Excel file, replace the rows with your own data, then import it above.</p>
+<div class="row" style="margin-top:0"><button class="btn ghost" data-s="office">Office activity (.xlsx)</button><button class="btn ghost" data-s="finance">Finance (.xlsx)</button><button class="btn ghost" data-s="mixed">Mixed workspaces (.xlsx)</button></div>
+<div class="msg" id="s-msg"></div></div>
+</section>
+
+<section id="v-ent" hidden>
+<div class="card"><div class="row" style="margin:0 0 12px"><label style="flex:0 0 200px">Workspace<select id="e-ws"></select></label></div>
+<div class="scroll"><table id="e-tab"></table></div></div>
+<div class="card"><h2>Download your data</h2>
+<p class="sub">Saves the entries shown above (use the workspace filter to export one workspace). Excel and CSV re-import into this tool without changing column names. The JSON backup also keeps your evidence images.</p>
+<div class="row" style="margin-top:0"><button class="btn" id="x-xlsx">Download Excel (.xlsx)</button><button class="btn ghost" id="x-csv">Download CSV</button><button class="btn ghost" id="x-json">Download JSON backup</button></div>
+<label class="drop" id="x-drop" for="x-file" style="margin-top:12px">Restore a JSON backup: choose a file</label>
+<input type="file" id="x-file" accept=".json,application/json" hidden>
+<div class="msg" id="x-msg"></div></div>
+<input type="file" id="e-att" accept="image/*" hidden>
+</section>
+</main>
+<script>
+const WS=["Office","Home","Finance","Misc"];
+const $=s=>document.querySelector(s);
+let S={entries:[]},imp=null,ics=[],rcpt="",attId=null;
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const inr=n=>"₹"+Math.round(n).toLocaleString("en-IN");
+function save(){try{localStorage.setItem("yr26",JSON.stringify(S))}catch(e){msg("#sum-msg","Saved for this session only. The browser storage is full or blocked.","err")}}
+function load(){try{const j=localStorage.getItem("yr26");if(j)S=JSON.parse(j)}catch(e){}}
+function msg(sel,t,k){const e=$(sel);e.textContent=t;e.className="msg "+(k||"")}
+function pad(n){return String(n).padStart(2,"0")}
+function iso(s){s=String(s||"").trim();let m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+ if(m){let y=+m[3];if(y<100)y+=2000;return y+"-"+pad(m[2])+"-"+pad(m[1])}
+ m=s.match(/^\d{4}-\d{2}-\d{2}/);if(m)return m[0];
+ const d=new Date(s);return isNaN(d)?"":d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+const num=v=>{const n=parseFloat(String(v??"").replace(/[^0-9.\-]/g,""));return isNaN(n)?0:n};
+function fillWs(){["#m-ws","#r-ws"].forEach(s=>$(s).innerHTML=WS.map(w=>`<option>${w}</option>`).join(""));
+ $("#e-ws").innerHTML='<option value="">All</option>'+WS.map(w=>`<option>${w}</option>`).join("")}
+/* navigation */
+function show(v){document.querySelectorAll("section").forEach(s=>s.hidden=s.id!=="v-"+v);
+ document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));
+ if(v==="sum")renderSum();if(v==="ent")renderEnt();if(v==="ana")renderAna()}
+$("#nav").onclick=e=>{const b=e.target.closest("button");if(b)show(b.dataset.v)};
+/* drag and drop helper */
+function wireDrop(id,fid){const d=$(id);["dragover","dragenter"].forEach(t=>d.addEventListener(t,e=>{e.preventDefault();d.classList.add("on")}));
+ ["dragleave","drop"].forEach(t=>d.addEventListener(t,e=>{e.preventDefault();d.classList.remove("on")}));
+ d.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f){const dt=new DataTransfer();dt.items.add(f);$(fid).files=dt.files;$(fid).dispatchEvent(new Event("change"))}})}
+/* 1. manual entry */
+$("#m-date").value=new Date().toISOString().slice(0,10);
+$("#m-save").onclick=()=>{const date=iso($("#m-date").value),cat=$("#m-cat").value.trim().toLowerCase();
+ if(!date||!cat){msg("#m-msg","Enter a date and a category to save.","err");return}
+ S.entries.push({id:uid(),date,ws:$("#m-ws").value,cat,amt:num($("#m-amt").value),note:$("#m-note").value.trim(),src:"manual"});
+ save();msg("#m-msg","Entry saved.","ok");$("#m-cat").value="";$("#m-amt").value="";$("#m-note").value=""};
+/* 4. receipt evidence */
+function shrink(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");
+ c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.7))};im.src=r.result};r.readAsDataURL(file)}
+wireDrop("#r-drop","#r-file");
+$("#r-file").onchange=e=>{const f=e.target.files[0];if(!f)return;
+ shrink(f,u=>{rcpt=u;$("#r-prev").src=u;$("#r-form").hidden=false;$("#r-date").value=new Date().toISOString().slice(0,10);msg("#r-msg","")})};
+$("#r-save").onclick=()=>{const date=iso($("#r-date").value);if(!date){msg("#r-msg","Enter a date to save.","err");return}
+ S.entries.push({id:uid(),date,ws:$("#r-ws").value,cat:$("#r-cat").value.trim().toLowerCase()||"expense",amt:num($("#r-amt").value),note:$("#r-note").value.trim(),src:"receipt",img:rcpt});
+ save();rcpt="";$("#r-form").hidden=true;$("#r-file").value="";$("#r-amt").value="";$("#r-note").value="";msg("#r-msg","Saved with evidence attached.","ok")};
+/* 2. csv / excel with mapping */
+function parseCSV(t){const rows=[];let r=[],c="",q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+  else if(ch=='"')q=true;else if(ch==","){r.push(c);c=""}
+  else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t[i+1]=="\n")i++;r.push(c);c="";rows.push(r);r=[]}
+  else c+=ch}
+ if(c||r.length){r.push(c);rows.push(r)}return rows.filter(x=>x.some(v=>String(v).trim()))}
+wireDrop("#c-drop","#c-file");
+$("#c-file").onchange=e=>{const f=e.target.files[0];if(!f)return;msg("#c-msg","");
+ const done=rows=>{if(rows.length<2){msg("#c-msg","That file has no data rows. Check that the first row holds column names.","err");return}
+  imp={h:rows[0].map(x=>String(x).trim()),rows:rows.slice(1)};buildMap()};
+ if(/\.csv$/i.test(f.name)){const r=new FileReader();r.onload=()=>done(parseCSV(r.result));r.readAsText(f)}
+ else{if(!window.XLSX){msg("#c-msg","The Excel reader did not load. Save the sheet as CSV and try again.","err");return}
+  const r=new FileReader();r.onload=()=>{try{const wb=XLSX.read(r.result,{type:"array"});
+   done(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""}))}catch(x){msg("#c-msg","Could not read that workbook.","err")}};r.readAsArrayBuffer(f)}};
+const guess={date:/date|day|when/i,amt:/amount|amt|debit|value|inr|₹|total/i,cat:/categor|type|head|kind/i,note:/note|desc|narr|particular|remark|detail/i,ws:/workspace|area/i};
+function buildMap(){const opt=(k)=>{const g=imp.h.findIndex(h=>guess[k].test(h));return '<option value="-1">(none)</option>'+imp.h.map((h,i)=>`<option value="${i}"${i===g?" selected":""}>${esc(h||"Column "+(i+1))}</option>`).join("")};
+ const L={date:"Date column",amt:"Amount column",cat:"Category column",note:"Note column",ws:"Workspace column"};
+ $("#c-sel").innerHTML=Object.keys(L).map(k=>`<label>${L[k]}<select data-k="${k}">${opt(k)}</select></label>`).join("")+
+  `<label>Workspace if no column<select id="c-defws">${WS.map(w=>`<option${w==="Finance"?" selected":""}>${w}</option>`).join("")}</select></label>`;
+ $("#c-info").textContent=imp.rows.length+" rows found. Match your columns below. Dates read as day/month/year.";
+ $("#c-map").hidden=false;prevMap()}
+function mapped(){const m={};document.querySelectorAll("#c-sel select[data-k]").forEach(s=>m[s.dataset.k]=+s.value);
+ return imp.rows.map(r=>{const g=k=>m[k]>=0?r[m[k]]:"";let w=String(g("ws")).trim();w=WS.find(x=>x.toLowerCase()===w.toLowerCase())||$("#c-defws").value;
+  return{id:uid(),date:iso(g("date")),ws:w,cat:String(g("cat")).trim().toLowerCase()||"other",amt:num(g("amt")),note:String(g("note")).trim(),src:"file"}})}
+function prevMap(){const rows=mapped(),bad=rows.filter(r=>!r.date).length;
+ $("#c-prev").innerHTML="<tr><th>Date</th><th>Workspace</th><th>Category</th><th class=n>Amount</th><th>Note</th></tr>"+
+  rows.slice(0,5).map(r=>`<tr><td>${r.date||"?"}</td><td>${r.ws}</td><td>${esc(r.cat)}</td><td class=n>${inr(r.amt)}</td><td>${esc(r.note)}</td></tr>`).join("");
+ if(bad)msg("#c-msg",bad+" rows have a date that could not be read. They will be skipped.","err");else msg("#c-msg","")}
+$("#c-sel").onchange=prevMap;
+$("#c-go").onclick=()=>{const rows=mapped().filter(r=>r.date);S.entries.push(...rows);save();
+ msg("#c-msg",rows.length+" rows imported.","ok");$("#c-map").hidden=true;$("#c-file").value=""};
+/* 3. calendar .ics */
+wireDrop("#k-drop","#k-file");
+function ymd(s){return s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8)}
+function parseICS(t){t=t.replace(/\r?\n[ \t]/g,"");const out=[];
+ t.split("BEGIN:VEVENT").slice(1).forEach(b=>{const sm=(b.match(/SUMMARY[^:\n]*:(.*)/)||[])[1],ds=(b.match(/DTSTART[^:\n]*:(\d{8})/)||[])[1],de=(b.match(/DTEND[^:\n]*:(\d{8})/)||[])[1];
+  if(!sm||!ds)return;const title=sm.trim().replace(/\\,/g,",");
+  const cat=/leave|vacation|holiday|ooo|out of office/i.test(title)?"leave":/visit|on-?site/i.test(title)?"visit":/call|meet|sync|zoom|teams/i.test(title)?"call":"event";
+  const a=new Date(ymd(ds)+"T00:00:00");let z=de?new Date(ymd(de)+"T00:00:00"):a;
+  const allDay=/VALUE=DATE[:;]/.test(b)||(de&&de!==ds&&!/T/.test(b.match(/DTSTART[^\n]*/)[0]));
+  let days=cat==="leave"&&allDay?Math.min(Math.max(Math.round((z-a)/864e5),1),60):1;
+  for(let i=0;i<days;i++){const d=new Date(a);d.setDate(d.getDate()+i);
+   out.push({id:uid(),date:d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()),ws:cat==="event"?"Misc":"Office",cat,amt:0,note:title,src:"calendar"})}});
+ return out}
+$("#k-file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{ics=parseICS(r.result);if(!ics.length){msg("#k-msg","No events found in that file.","err");$("#k-box").hidden=true;return}
+  const c=k=>ics.filter(x=>x.cat===k).length;msg("#k-msg","");$("#k-box").hidden=false;
+  $("#k-info").textContent=ics.length+" entries: "+c("call")+" calls, "+c("visit")+" visits, "+c("leave")+" leave days, "+c("event")+" other (saved to Misc)."};
+ r.readAsText(f)};
+$("#k-go").onclick=()=>{S.entries.push(...ics);save();msg("#k-msg",ics.length+" entries imported.","ok");ics=[];$("#k-box").hidden=true;$("#k-file").value=""};
+/* entries */
+function renderEnt(){const w=$("#e-ws").value,list=S.entries.filter(x=>!w||x.ws===w).sort((a,b)=>b.date.localeCompare(a.date));
+ $("#e-tab").innerHTML=list.length?"<tr><th>Date</th><th>Workspace</th><th>Category</th><th class=n>Amount</th><th>Note</th><th>Source</th><th>Evidence</th><th></th></tr>"+
+  list.map(x=>`<tr><td>${x.date}</td><td>${x.ws}</td><td>${esc(x.cat)}</td><td class=n>${x.amt?inr(x.amt):""}</td><td>${esc(x.note)}</td><td>${x.src}</td>
+  <td>${x.img?`<img class="th" src="${x.img}" alt="Evidence" data-open="${x.id}">`:`<button class="btn ghost" data-att="${x.id}">Attach</button>`}</td>
+  <td><button class="btn ghost" data-del="${x.id}" aria-label="Delete entry">Delete</button></td></tr>`).join(""):'<tr><td class="empty">No entries here yet. Add one or import a file.</td></tr>'}
+$("#e-ws").onchange=renderEnt;
+$("#e-tab").onclick=e=>{const t=e.target,d=t.dataset;
+ if(d.del){S.entries=S.entries.filter(x=>x.id!==d.del);save();renderEnt()}
+ if(d.att){attId=d.att;$("#e-att").click()}
+ if(d.open){const x=S.entries.find(y=>y.id===d.open);if(x){const w=window.open();if(w)w.document.write('<img style="max-width:100%" src="'+x.img+'">')}}};
+$("#e-att").onchange=e=>{const f=e.target.files[0];if(!f)return;shrink(f,u=>{const x=S.entries.find(y=>y.id===attId);if(x){x.img=u;save();renderEnt()}$("#e-att").value=""})};
+/* summary */
+function renderSum(){const n=k=>S.entries.filter(x=>x.cat===k).length,P=+$("#i-proj").value||0,
+ M=[["Client calls",n("call"),P*(+$("#i-calls").value||0),""],["Visits",n("visit"),P*(+$("#i-vis").value||0),""],["Leave days",n("leave"),+$("#i-leave").value||0,""],
+ ["Finance spend",SP("Finance"),+$("#i-bud").value||0,"inr"],["Home spend",SP("Home"),+$("#i-home").value||0,"inr"],["Misc spend",SP("Misc"),+$("#i-misc").value||0,"inr"]];
+ $("#metrics").innerHTML="<h2>Ideal versus actual</h2>"+M.map(([l,a,i,f])=>{const F=v=>f?inr(v):Math.round(v),p=i?Math.min(a/i*100,100):0,gap=i-a,ev=S.entries.filter(x=>x.img).length;
+  return `<div style="margin-bottom:16px"><div class="met"><span>${l}</span><span><b>${F(a)}</b> of ${F(i)}</span></div>
+  <div class="bar ${a>=i&&i?"over":""}"><i style="width:${p}%"></i></div>
+  <div class="gaptxt">${!i?"No ideal set yet":gap>0?F(gap)+" short of plan":gap<0?F(-gap)+" over plan":"On plan"}</div></div>`}).join("")+
+  `<div class="met"><span>Entries with evidence</span><b>${S.entries.filter(x=>x.img).length} of ${S.entries.length}</b></div>`}
+document.querySelectorAll("#v-sum input").forEach(i=>i.oninput=renderSum);
+$("#clear").onclick=()=>{if($("#clear").dataset.sure){S.entries=[];save();$("#clear").textContent="Clear all entries";delete $("#clear").dataset.sure;renderSum();msg("#sum-msg","All entries cleared.","ok")}
+ else{$("#clear").dataset.sure=1;$("#clear").textContent="Click again to confirm"}};
+$("#demo").onclick=()=>{const d=[];const add=(date,ws,cat,amt,note)=>d.push({id:uid(),date,ws,cat,amt,note,src:"demo"});
+ for(let i=0;i<14;i++)add("2026-0"+(1+i%9)+"-"+pad(3+i),"Office","call",0,"Client call, HRMS review");
+ for(let i=0;i<9;i++)add("2026-0"+(2+i%7)+"-"+pad(10+i),"Office","visit",0,"Client site visit");
+ for(let i=0;i<12;i++)add(i<5?"2026-02-"+(24+i):"2026-03-"+pad(i-4),"Office","leave",0,"Leave");
+ add("2026-03-05","Finance","expense",18500,"Course fee");add("2026-04-11","Finance","expense",42000,"Laptop repair");add("2026-06-02","Home","expense",7200,"Electricity and internet");
+ S.entries.push(...d);save();renderSum();msg("#sum-msg","Demo data loaded. Clear it before entering real data.","ok")};
+/* downloads */
+let DL=null;
+(async()=>{try{DL=window.claude?await claude.use("downloads"):null}catch(e){DL=null}
+ if(!DL)msg("#x-msg","Downloads are not available in this view. Open the page in claude.ai to save files.","err")})();
+const outRows=()=>{const w=$("#e-ws").value;return S.entries.filter(x=>!w||x.ws===w).sort((a,b)=>a.date.localeCompare(b.date))};
+const fname=ext=>"year-review-2026-"+($("#e-ws").value||"all").toLowerCase()+"-"+new Date().toISOString().slice(0,10)+"."+ext;
+const flat=r=>({Date:r.date,Category:r.cat,Amount:r.amt||"",Note:r.note,Workspace:r.ws,Source:r.src,Evidence:r.img?"Yes":"No"});
+async function dl(name,data){
+ if(!DL){msg("#x-msg","Downloads are not available in this view. Open the page in claude.ai to save files.","err");return}
+ try{await DL.save({filename:name,data});msg("#x-msg","Saved "+name+".","ok")}
+ catch(e){const c=e&&e.code;msg("#x-msg",c==="declined"?"Download cancelled.":c==="rate_limited"?"A download prompt is already open. Wait a moment, then try again.":c==="host_unavailable"?"This app can't save files. Open the page in a browser to download.":"The file could not be saved.","err")}}
+$("#x-xlsx").onclick=()=>{const r=outRows();if(!r.length){msg("#x-msg","No entries to export yet.","err");return}
+ if(!window.XLSX){msg("#x-msg","The Excel writer did not load. Use the CSV download instead.","err");return}
+ const ws=XLSX.utils.json_to_sheet(r.map(flat)),wb=XLSX.utils.book_new();ws["!cols"]=[{wch:12},{wch:12},{wch:10},{wch:36},{wch:11},{wch:10},{wch:9}];
+ XLSX.utils.book_append_sheet(wb,ws,"Data");dl(fname("xlsx"),XLSX.write(wb,{bookType:"xlsx",type:"array"}))};
+$("#x-csv").onclick=()=>{const r=outRows();if(!r.length){msg("#x-msg","No entries to export yet.","err");return}
+ const h=Object.keys(flat(r[0])),q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ dl(fname("csv"),[h.map(q).join(",")].concat(r.map(x=>{const f=flat(x);return h.map(k=>q(f[k])).join(",")})).join("\r\n"))};
+$("#x-json").onclick=()=>{if(!S.entries.length){msg("#x-msg","No entries to export yet.","err");return}
+ dl(fname("json"),JSON.stringify({app:"year-review-2026",version:1,entries:S.entries}))};
+wireDrop("#x-drop","#x-file");
+$("#x-file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const j=JSON.parse(r.result),a=Array.isArray(j)?j:j.entries;if(!Array.isArray(a))throw 0;
+  const have=new Set(S.entries.map(x=>x.id)),add=a.filter(x=>x&&x.id&&x.date&&x.ws&&x.cat&&!have.has(x.id));
+  S.entries.push(...add);save();renderEnt();msg("#x-msg",add.length+" entries restored"+(a.length-add.length?", "+(a.length-add.length)+" skipped as duplicates or invalid":"")+".","ok")}
+ catch(x){msg("#x-msg","That file is not a backup from this tool.","err")}$("#x-file").value=""};r.readAsText(f)};
+/* analysis */
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const SP=w=>S.entries.filter(x=>x.ws===w&&x.cat!=="income").reduce((a,x)=>a+x.amt,0);
+const sum=E=>E.reduce((a,x)=>a+x.amt,0);
+function plan(){const P=+$("#i-proj").value||0,v=id=>+$(id).value||0;
+ return[{l:"Client calls",f:x=>x.cat==="call",i:P*v("#i-calls")},{l:"Visits",f:x=>x.cat==="visit",i:P*v("#i-vis")},{l:"Leave days",f:x=>x.cat==="leave",i:v("#i-leave")},
+ {l:"Finance spend",m:1,f:x=>x.ws==="Finance"&&x.cat!=="income",i:v("#i-bud")},{l:"Home spend",m:1,f:x=>x.ws==="Home"&&x.cat!=="income",i:v("#i-home")},{l:"Misc spend",m:1,f:x=>x.ws==="Misc"&&x.cat!=="income",i:v("#i-misc")}]}
+function chart(vals,fmt,ideal){const W=600,H=150,bw=W/12,mx=Math.max(...vals,ideal,1);
+ return '<svg viewBox="0 0 '+W+' '+(H+26)+'" width="100%" role="img" aria-label="Monthly chart" style="font-size:11px">'+vals.map((v,i)=>{const h=v/mx*H,x=i*bw;
+  return '<rect x="'+(x+6)+'" y="'+(H-h)+'" width="'+(bw-12)+'" height="'+h+'" rx="3" style="fill:var(--acc)"/><text x="'+(x+bw/2)+'" y="'+(H+16)+'" text-anchor="middle" style="fill:var(--mut)">'+MON[i]+'</text>'+(v?'<text x="'+(x+bw/2)+'" y="'+(H-h-4)+'" text-anchor="middle" style="fill:var(--ink)">'+fmt(v)+'</text>':"")}).join("")+
+  (ideal?'<line x1="0" x2="'+W+'" y1="'+(H-ideal/mx*H)+'" y2="'+(H-ideal/mx*H)+'" stroke-dasharray="5 4" style="stroke:var(--gap);stroke-width:2"/>':"")+'</svg>'}
+function renderAna(){
+ const nm=(typeof lockCfg==="object"&&lockCfg&&lockCfg.name)||"",E26=S.entries.filter(x=>x.date.startsWith("2026"));
+ $("#a-meta").textContent=(nm?"Prepared for "+nm+" on ":"Prepared on ")+new Date().toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"})+". "+S.entries.length+" entries, "+S.entries.filter(x=>x.img).length+" with evidence.";
+ $("#a-gap").innerHTML=plan().map(p=>{const E=S.entries.filter(p.f).sort((a,b)=>a.date.localeCompare(b.date)),a=p.m?sum(E):E.length,F=v=>p.m?inr(v):Math.round(v),ev=E.filter(x=>x.img).length;
+  const bad=p.i>0&&(p.m?a>p.i:a<p.i),t=!p.i?"No ideal set":p.m?(a>p.i?F(a-p.i)+" over budget":F(p.i-a)+" under budget"):(a<p.i?F(p.i-a)+" short of plan":"Plan met");
+  return '<div class="gp"><div class="met"><span>'+p.l+'</span><span><b>'+F(a)+'</b> of '+F(p.i)+'</span></div><div class="'+(bad?"gaptxt":"msg ok")+'" style="margin:2px 0">'+t+'</div>'+
+  (E.length?'<details><summary>'+E.length+' entries behind this, '+ev+' with evidence</summary><div class="scroll"><table>'+E.slice(0,80).map(x=>'<tr><td>'+x.date+'</td><td>'+esc(x.note)+'</td><td class="n">'+(x.amt?inr(x.amt):"")+'</td><td>'+(x.img?'<img class="th" src="'+x.img+'" alt="Evidence">':'No evidence')+'</td></tr>').join("")+'</table></div></details>':'<p class="sub" style="margin:2px 0">No entries logged yet, so there is no evidence.</p>')+'</div>'}).join("");
+ const act=Array(12).fill(0),spd=Array(12).fill(0);
+ E26.forEach(x=>{const m=+x.date.slice(5,7)-1;if(["call","visit","leave"].includes(x.cat))act[m]++;if(x.cat!=="income")spd[m]+=x.amt});
+ const pl=plan(),pa=(pl[0].i+pl[1].i+pl[2].i)/12,ps=(pl[3].i+pl[4].i+pl[5].i)/12;
+ $("#a-c1").innerHTML=chart(act,v=>v,pa);$("#a-c2").innerHTML=chart(spd,v=>v>=1000?Math.round(v/1000)+"k":Math.round(v),ps);
+ $("#a-ws").innerHTML="<tr><th>Workspace</th><th class=n>Spend</th><th class=n>Income</th><th class=n>Entries</th></tr>"+WS.map(w=>{const L=S.entries.filter(x=>x.ws===w);return "<tr><td>"+w+"</td><td class=n>"+inr(SP(w))+"</td><td class=n>"+inr(sum(L.filter(x=>x.cat==="income")))+"</td><td class=n>"+L.length+"</td></tr>"}).join("");
+ const g={};S.entries.filter(x=>x.ws==="Finance").forEach(x=>{g[x.cat]=g[x.cat]||{t:0,n:0};g[x.cat].t+=x.amt;g[x.cat].n++});
+ const ks=Object.keys(g).sort((a,b)=>g[b].t-g[a].t);
+ $("#a-cat").innerHTML=ks.length?"<tr><th>Category</th><th class=n>Total</th><th class=n>Entries</th></tr>"+ks.map(k=>"<tr><td>"+esc(k)+"</td><td class=n>"+inr(g[k].t)+"</td><td class=n>"+g[k].n+"</td></tr>").join(""):"<tr><td class=empty>No Finance entries yet.</td></tr>";
+ const M=S.entries.filter(x=>x.cat==="milestone").sort((a,b)=>a.date.localeCompare(b.date));
+ $("#a-tl").innerHTML=M.length?M.map(x=>"<li><b>"+new Date(x.date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})+"</b><br>"+esc(x.note)+" ("+x.ws+")"+(x.img?' <img class="th" src="'+x.img+'" alt="Evidence">':"")+"</li>").join(""):'<li class="sub">No milestones yet. Add an entry with the category milestone, for example a project sign-off.</li>'}
+window.addEventListener("beforeprint",()=>document.querySelectorAll("details").forEach(d=>d.open=true));
+/* sample files */
+const dstr=(m,d)=>{const t=new Date(2026,m-1,d);return t.getFullYear()+"-"+pad(t.getMonth()+1)+"-"+pad(t.getDate())};
+const README=["Read me","The tool reads only the first sheet (Data). Row 1 = column names, every row after = one entry.","All values are made-up sample data. Replace them with your own.","Dates: yyyy-mm-dd or dd/mm/yyyy. Amounts: plain numbers in INR. Workspace: Office, Home, Finance or Misc.","Categories counted in the summary: call, visit, leave (and spending in Finance, Home and Misc, with income rows left out)."];
+const SAMP={
+ office:{n:"office_activity_sample",h:["Date","Category","Note","Workspace"],
+  r:[...Array(20)].map((_,i)=>[dstr(2,24+i),"leave","Annual leave","Office"]).concat(
+  [[dstr(1,12),"call","HRMS attendance review"],[dstr(1,28),"call","CRM requirements call"],[dstr(4,8),"call","Payroll report walkthrough"],[dstr(5,14),"call","Process flow sign-off call"],[dstr(7,2),"call","Custom report demo call"],[dstr(9,17),"call","Go-live readiness call"],
+   [dstr(1,20),"visit","Client site visit, plant floor"],[dstr(4,22),"visit","On-site contract labour setup"],[dstr(8,11),"visit","Site visit, user training"],[dstr(11,5),"visit","Site visit, HRMS pilot"],
+   [dstr(6,15),"milestone","Project 1 sign-off (sample date)"],[dstr(8,20),"milestone","Projects 2 and 3 sign-off (sample date)"],[dstr(10,5),"milestone","New HRMS project start (sample date)"]].map(x=>x.concat("Office"))),
+  note:["Category 'milestone' is saved and listed but not counted toward a plan."]},
+ finance:{n:"finance_sample",h:["Date","Category","Amount","Note","Workspace"],
+  r:[[dstr(1,5),"income",85000,"Salary"],[dstr(1,9),"expense",12000,"Rent"],[dstr(3,5),"expense",18500,"Course fee"],[dstr(4,11),"expense",42000,"Laptop repair"],[dstr(6,2),"expense",3100,"Internet and phone"],[dstr(8,25),"expense",6500,"Exam fee"],[dstr(10,14),"expense",9800,"Travel to client site"]].map(x=>x.concat("Finance")),
+  note:["Spend totals leave out rows with the category income, so those rows are safe to keep."]},
+ mixed:{n:"mixed_workspaces_sample",h:["Txn Date","Type","Amt","Description","Workspace"],
+  r:[[dstr(2,3),"expense",7200,"Electricity bill","Home"],[dstr(5,18),"expense",15000,"Furniture","Home"],[dstr(7,9),"other",0,"Family function","Misc"],[dstr(9,1),"expense",2400,"Books",""],[dstr(12,1),"call",0,"Year-end client call","Office"]],
+  note:["Headers are named differently on purpose. Match them in the column-mapping step.","The row with a blank workspace gets the default workspace you pick during import."]}};
+async function sampleDl(k){const s=SAMP[k];
+ if(!DL){msg("#s-msg","Downloads are not available in this view. Open the page in claude.ai to save files.","err");return}
+ if(!window.XLSX){msg("#s-msg","The Excel writer did not load. Reload the page and try again.","err");return}
+ const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([s.h].concat(s.r));ws["!cols"]=s.h.map((_,i)=>({wch:[12,12,36,12,12][i]}));
+ XLSX.utils.book_append_sheet(wb,ws,"Data");XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(README.concat(s.note).map(x=>[x])),"Read me");
+ const data=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+ try{await DL.save({filename:s.n+".xlsx",data});msg("#s-msg","Saved "+s.n+".xlsx.","ok")}
+ catch(e){const c=e&&e.code;msg("#s-msg",c==="declined"?"Download cancelled.":c==="rate_limited"?"A download prompt is already open. Wait a moment, then try again.":c==="host_unavailable"?"This app can't save files. Open the page in a browser to download.":"The file could not be saved.","err")}}
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>sampleDl(b.dataset.s));
+/* login lock */
+const LK="yr26lock";let lockCfg=null;
+try{lockCfg=JSON.parse(localStorage.getItem(LK)||"null")}catch(e){lockCfg=undefined}
+const canLock=!!(window.crypto&&crypto.subtle)&&lockCfg!==undefined;
+async function hashPass(p,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+":"+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function openApp(){$("#lock").hidden=true;$("#app").hidden=false;$("#lockbtn").hidden=!lockCfg;try{sessionStorage.setItem(LK,"1")}catch(e){}}
+function showLock(){$("#app").hidden=true;$("#lock").hidden=false;msg("#l-msg","");["#l-pass","#l-pass2","#l-name"].forEach(s=>$(s).value="");
+ const first=!lockCfg;$("#l-nl").hidden=!first;$("#l-cl").hidden=!first;$("#l-reset").hidden=first;
+ $("#l-reset").textContent="Forgot passcode";delete $("#l-reset").dataset.sure;
+ $("#l-title").textContent=first?"Create your login":"Welcome back, "+lockCfg.name;
+ $("#l-sub").textContent=first?"Choose a name and a passcode. You will enter the passcode each time you open this tool.":"Enter your passcode to open your year review.";
+ setTimeout(()=>$(first?"#l-name":"#l-pass").focus(),50)}
+$("#l-go").onclick=async()=>{const p=$("#l-pass").value;
+ if(!lockCfg){const n=$("#l-name").value.trim();
+  if(!n){msg("#l-msg","Enter your name to continue.","err");return}
+  if(p.length<4){msg("#l-msg","Use a passcode of at least 4 characters.","err");return}
+  if(p!==$("#l-pass2").value){msg("#l-msg","The two passcodes do not match.","err");return}
+  const salt=uid()+uid(),cfg={name:n,salt,h:await hashPass(p,salt)};
+  try{localStorage.setItem(LK,JSON.stringify(cfg));lockCfg=cfg}catch(e){msg("#l-msg","This browser blocked saving the login, so the lock stays off.","err");lockCfg=null}
+  openApp()}
+ else if(await hashPass(p,lockCfg.salt)===lockCfg.h)openApp();
+ else{msg("#l-msg","That passcode is not right. Try again.","err");$("#l-pass").value=""}};
+$("#lock").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT")$("#l-go").click()});
+$("#l-reset").onclick=()=>{const b=$("#l-reset");
+ if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Click again to erase all data and reset";return}
+ try{localStorage.removeItem(LK);localStorage.removeItem("yr26");sessionStorage.removeItem(LK)}catch(e){}
+ lockCfg=null;S={entries:[]};renderSum();showLock()};
+$("#lockbtn").onclick=()=>{try{sessionStorage.removeItem(LK)}catch(e){}showLock()};
+load();fillWs();renderSum();
+if(!canLock){$("#lock").hidden=true;$("#app").hidden=false}
+else{let s=null;try{s=sessionStorage.getItem(LK)}catch(e){}if(lockCfg&&s==="1")openApp();else showLock()}
+</script></body></html>
